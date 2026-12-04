@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Reportes SST</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 960px; margin: 30px auto; padding: 0 16px; }
+    form { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 24px; }
+    form textarea, form button { grid-column: 1 / -1; }
+    input, select, textarea, button { padding: 8px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+  </style>
+</head>
+<body>
+  <h1>Gestión de Reportes SST</h1>
+
+  <form id="form-reporte">
+    <input type="date" id="fecha" required />
+    <input type="text" id="area" placeholder="Área (ej. Planta)" required />
+    <select id="tipo" required>
+      <option value="Incidente">Incidente</option>
+      <option value="Condición insegura">Condición insegura</option>
+    </select>
+    <select id="estado" required>
+      <option value="Abierto">Abierto</option>
+      <option value="Bajo investigación">Bajo investigación</option>
+      <option value="Cerrado">Cerrado</option>
+    </select>
+    <textarea id="descripcion" rows="2" placeholder="Descripción del reporte" required></textarea>
+    <button type="submit">Guardar reporte</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Fecha</th>
+        <th>Área</th>
+        <th>Tipo</th>
+        <th>Estado</th>
+        <th>Descripción</th>
+        <th>Acciones</th>
+      </tr>
+    </thead>
+    <tbody id="tabla-reportes"></tbody>
+  </table>
+
+  <script>
+    const API_URL = "http://127.0.0.1:5000/api/reportes";
+
+    async function listarReportes() {
+      const res = await fetch(API_URL);
+      const reportes = await res.json();
+      const tbody = document.getElementById("tabla-reportes");
+      tbody.innerHTML = "";
+
+      reportes.forEach((r) => {
+        const tr = document.createElement("tr");
+        const fechaCorta = r.fecha ? String(r.fecha).slice(0, 16) : "";
+        tr.innerHTML = `
+          <td>${r.id}</td>
+          <td>${fechaCorta}</td>
+          <td>${r.area ?? ""}</td>
+          <td>${r.tipo ?? ""}</td>
+          <td>
+            <select onchange="actualizarEstado(${r.id}, this.value)">
+              <option value="Abierto" ${r.estado === "Abierto" ? "selected" : ""}>Abierto</option>
+              <option value="Bajo investigación" ${r.estado === "Bajo investigación" ? "selected" : ""}>Bajo investigación</option>
+              <option value="Cerrado" ${r.estado === "Cerrado" ? "selected" : ""}>Cerrado</option>
+            </select>
+          </td>
+          <td>${r.descripcion ?? ""}</td>
+          <td><button onclick="eliminarReporte(${r.id})">Eliminar</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById("form-reporte").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const datos = {
+        fecha: document.getElementById("fecha").value,
+        area: document.getElementById("area").value,
+        tipo: document.getElementById("tipo").value,
+        estado: document.getElementById("estado").value,
+        descripcion: document.getElementById("descripcion").value
+      };
+
+      await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(datos)
+      });
+
+      e.target.reset();
+      listarReportes();
+    });
+
+    async function actualizarEstado(id, nuevoEstado) {
+      await fetch(`${API_URL}/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ estado: nuevoEstado })
+      });
+      listarReportes();
+    }
+
+    async function eliminarReporte(id) {
+      await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+      listarReportes();
+    }
+
+    listarReportes();
+  </script>
+</body>
+</html>
